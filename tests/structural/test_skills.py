@@ -60,3 +60,28 @@ def test_tdd_skills_require_planting_a_bug():
         else:
             assert "## Plant a Bug" in text, f"{name} lost its Plant a Bug section"
             assert "watch the test fail" in text, f"{name} lost the fail-then-undo instruction"
+
+
+SHIM_TARGETS = {
+    "verification-before-completion": "clavain:aleph-verify",
+    "test-driven-development": "clavain:aleph-tdd",
+    "systematic-debugging": "clavain:aleph-debug",
+}
+
+
+@pytest.mark.parametrize("skill_name,target", sorted(SHIM_TARGETS.items()))
+def test_legacy_shims_redirect_to_aleph(skill_name, target):
+    """Each legacy intertest skill is a thin, non-circular redirect shim to clavain:aleph-*."""
+    skill_dir = SKILLS_DIR / skill_name
+    for fname, max_bytes in (("SKILL.md", 2048), ("SKILL-compact.md", 1024)):
+        path = skill_dir / fname
+        assert path.is_file(), f"Missing {path}"
+        text = path.read_text(encoding="utf-8")
+        assert len(text.encode("utf-8")) <= max_bytes, (
+            f"{skill_name}/{fname} exceeds shim budget ({max_bytes} B)"
+        )
+        assert target in text, f"{skill_name}/{fname} missing canonical target {target}"
+        assert "deprecated" in text.lower(), f"{skill_name}/{fname} missing deprecation notice"
+        assert f"use intertest:{skill_name}" not in text.lower(), (
+            f"{skill_name}/{fname} has circular self-redirect"
+        )
